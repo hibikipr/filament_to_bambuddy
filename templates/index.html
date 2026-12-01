@@ -183,7 +183,7 @@
 
     <div class="row">
       <div><label>{{ t('form.net_weight') }}</label><select id="label_weight"></select></div>
-      <div><label>{{ t('form.quantity') }}</label><input id="quantity" inputmode="numeric" value="1"></div>
+      <div><label>{{ t('form.quantity') }}</label><input id="quantity" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></div>
     </div>
 
     <div class="row">
@@ -857,7 +857,9 @@ $('form').onsubmit = async (e) => {
     note: $('note').value.trim(),
   };
   if(!fields.material){ toast(t('submit.material_required'), false); return; }
-  const quantity = parseInt($('quantity').value)||1;
+  // Same 1-50 range as the server and NozzleCast; show what will actually be added.
+  const quantity = Math.min(50, Math.max(1, parseInt($('quantity').value)||1));
+  $('quantity').value = quantity;
   $('submitBtn').disabled = true;
   try{
     const r = await fetch('/api/spool', {method:'POST', headers:{'Content-Type':'application/json'},
@@ -865,6 +867,12 @@ $('form').onsubmit = async (e) => {
     const d = await r.json();
     if(d.ok){ toast(tn('submit.added', d.created)+' ✓');
       $('form').classList.add('hidden'); $('manual').value=''; currentBarcode=null; }
+    else if(d.created > 0){
+      // Some spools went in before the failure: say so, and leave only the
+      // remainder in Quantity so a retry doesn't add duplicates.
+      toast(t('submit.partial', {count: d.created, requested: d.requested, error: (d.errors&&d.errors[0])||t('submit.failed')}), false);
+      $('quantity').value = Math.max(1, d.requested - d.created);
+    }
     else { toast(t('submit.failed')+(d.errors&&d.errors.length?': '+d.errors[0]:''), false); }
   }catch(e){ toast(t('submit.request_failed'), false); }
   finally{ $('submitBtn').disabled = false; }

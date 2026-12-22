@@ -19,7 +19,7 @@ It's a small mobile web app:
    Or skip the barcode entirely and **📷 photograph the label**: every
    barcode in the photo is decoded (including a QR code that carries the EAN),
    on-device OCR reads the text, and every code on the label is tried in turn
-   (decoded barcodes, the printed EAN/UPC, the value under a "SKU" heading,
+   (decoded barcodes, the printed EAN/UPC, a Bambu Lab "Filament Code", the value under a "SKU" heading,
    other SKU-like codes) until a database knows one. Amazon "X00…" stock
    stickers are skipped. Works even over plain HTTP, unlike the live barcode
    camera.

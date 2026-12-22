@@ -269,11 +269,35 @@ def sku_shaped_tokens(text: str) -> list[str]:
     return [t.strip(".:").upper() for t in tokens if _is_sku_shaped(t.strip(".:"))]
 
 
+_FILAMENT_CODE_CAPTION = re.compile(r"FILAMENT\s*CODE", re.IGNORECASE)
+_FIVE_DIGITS = re.compile(r"(?<![\d.])\d{5}(?![\d.])")
+
+
+def filament_codes(text: str) -> list[str]:
+    """Bambu Lab's five-digit "Filament Code" (e.g. 30603), which both lookup
+    databases index as an article number. A bare five-digit number is too
+    ambiguous, so it only counts when the "Filament Code" caption is in the
+    text. OCR often splits the caption and value columns, so when the value
+    isn't on the caption's line, any line that is exactly five digits counts."""
+    lines = [ln.strip() for ln in (text or "").splitlines()]
+    captions = [m for m in map(_FILAMENT_CODE_CAPTION.search, lines) if m]
+    if not captions:
+        return []
+    same_line = []
+    for m in captions:
+        value = _FIVE_DIGITS.search(m.string, m.end())
+        if value and value.group() not in same_line:
+            same_line.append(value.group())
+    if same_line:
+        return same_line
+    return list(dict.fromkeys(ln for ln in lines if re.fullmatch(r"\d{5}", ln)))
+
+
 def code_candidates(text: str, barcodes: list[str] | None = None, classify=None) -> list[str]:
     """Codes to look up, best first.
 
     Decoded barcodes that are GTINs, the EAN/UPC printed on the label, any
-    other decoded barcode, the SKU printed after a "SKU" heading, then any
+    other decoded barcode, the Bambu Filament Code, the SKU printed after a "SKU" heading, then any
     other SKU-shaped token. Amazon FNSKU stickers are dropped. ``classify``
     is app._classify_code (injected to avoid a circular import).
     """
@@ -294,6 +318,8 @@ def code_candidates(text: str, barcodes: list[str] | None = None, classify=None)
     if printed:
         add(printed)
     for code in decoded:
+        add(code)
+    for code in filament_codes(text):
         add(code)
     for sku in labelled_skus(text):
         add(sku)

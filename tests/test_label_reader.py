@@ -101,3 +101,30 @@ class TestCodes:
     def test_candidates_dedupe(self):
         out = lr.code_candidates("EAN 6938936716785", ["6938936716785"], classify=app._classify_code)
         assert out == ["6938936716785"]
+
+
+class TestFilamentCode:
+    def test_on_the_captions_own_line(self):
+        text = "PETG Basic\nFilament Code (耗材编码) 30603\nNet Weight (净重) 1 kg"
+        assert lr.filament_codes(text) == ["30603"]
+
+    def test_from_a_separate_value_column(self):
+        # OCR returns the caption column and the value column as separate blocks.
+        text = ("PETG Basic\nDiameter (H)\nNet Weight (#)\nFilament Code (#MHB)\n"
+                "1.75 ± 0.03 mm\n230 - 260°C\n1 kg\n30502\n65°C, 8 H\nGreen")
+        assert lr.filament_codes(text) == ["30502"]
+
+    def test_needs_its_caption(self):
+        text = "PLA Basic\n30502\n1.75 mm 230 C"
+        assert lr.filament_codes(text) == []
+        assert "30502" not in lr.code_candidates(text, classify=app._classify_code)
+
+    @pytest.mark.parametrize("text", ["Filament Code 123456", "Filament Code 1.30603"])
+    def test_ignores_longer_numbers_and_decimals(self, text):
+        assert lr.filament_codes(text) == []
+
+    def test_after_barcodes_and_before_skus(self):
+        text = "PETG Basic\nFilament Code\n30502\nSKU: ABC12345"
+        c = lr.code_candidates(text, ["6937285510174"], classify=app._classify_code)
+        assert c[0] == "6937285510174"
+        assert c.index("30502") < c.index("ABC12345")
